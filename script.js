@@ -1,10 +1,46 @@
 import { WORDS } from "./words.js";
+import { NAMES } from "./categories/names.js";
+import { CITIES } from "./categories/cities.js";
+import { ANIMALS } from "./categories/animals.js";
+
+
+function animateCSS(element, animation, prefix = 'animate__') {
+    return new Promise((resolve, reject) => {
+        const animationName = `${prefix}${animation}`;
+        const node = element;
+
+        node.style.setProperty('--animate-duration', '0.3s');
+        node.classList.add(`${prefix}animated`, animationName);
+
+        function handleAnimationEnd(event) {
+            event.stopPropagation();
+            node.classList.remove(`${prefix}animated`, animationName);
+            resolve('Animation ended');
+        }
+
+        node.addEventListener('animationend', handleAnimationEnd, {
+            once: true
+        });
+    });
+}
+
+const categories = {
+    classic: WORDS,
+    names: NAMES,
+    cities: CITIES,
+    animals: ANIMALS
+};
+
+let activeWords = categories[
+    document.getElementById("category").value
+].map(word => word.toLowerCase().trim());
 
 const NUMBER_OF_GUESSES = 6;
 let guessesRemaining = NUMBER_OF_GUESSES;
 let currentGuess = [];
 let nextLetter = 0;
-let rightGuessString = WORDS[Math.floor(Math.random() * WORDS.length)]
+let rightGuessString = activeWords[
+    Math.floor(Math.random() * activeWords.length)];
 console.log(rightGuessString)
 
 
@@ -29,6 +65,10 @@ initBoard()
 
 document.addEventListener("keyup", (e) => {
 
+    if (e.target.tagName === "SELECT") {
+        return;
+    }
+
     if (guessesRemaining === 0) {
         return
     }
@@ -40,8 +80,9 @@ document.addEventListener("keyup", (e) => {
     }
 
     if (pressedKey === "Enter") {
-        checkGuess()
-        return
+        console.log("Enter key detected");
+        checkGuess();
+        return;
     }
 
     let found = pressedKey.match(/[a-z]/gi)
@@ -52,6 +93,8 @@ document.addEventListener("keyup", (e) => {
     }
 })
 
+// INSERT LETTER FUNCTION
+
 function insertLetter (pressedKey) {
     if (nextLetter === 5) {
         return
@@ -61,11 +104,15 @@ function insertLetter (pressedKey) {
     let row = document.getElementsByClassName("letter-row")[6 - guessesRemaining]
     let box = row.children[nextLetter]
     box.textContent = pressedKey
-    animateCSS(box, "pulse")
     box.classList.add("filled-box")
     currentGuess.push(pressedKey)
     nextLetter += 1
+
+    animateCSS(box, "pulse")
 }
+
+
+// DELETE LETTER FUNCTION
 
 function deleteLetter () {
     let row = document.getElementsByClassName("letter-row")[6 - guessesRemaining]
@@ -76,6 +123,8 @@ function deleteLetter () {
     nextLetter -= 1
 }
 
+// CHECK GUESS FUNCTION
+
 function checkGuess () {
     let row = document.getElementsByClassName("letter-row")[6 - guessesRemaining]
     let guessString = ''
@@ -85,14 +134,24 @@ function checkGuess () {
         guessString += val
     }
 
+    console.log("Current guess:", currentGuess);
+    console.log("Guess string:", guessString);
+    console.log("Guess length:", guessString.length);
+    console.log("Next letter:", nextLetter);
+
     if (guessString.length != 5) {
        toastr.error("Not enough letters!")
         return
     }
 
-    if (!WORDS.includes(guessString)) {
-        toastr.error("Word not in list!")
-        return
+    console.log("Selected category:", document.getElementById("category").value);
+    console.log("Entered guess:", guessString);
+    console.log("Active words:", activeWords);
+    console.log("Word exists:", activeWords.includes(guessString));
+
+    if (!activeWords.includes(guessString)) {
+        toastr.error("Word not in this category!")
+        return;
     }
 
 
@@ -122,6 +181,7 @@ function checkGuess () {
 
         let delay = 250 * i
         setTimeout(()=> {
+            if (!box.isConnected) return;
             // flip box
             animateCSS(box, 'flipInX')
             // shade box
@@ -146,6 +206,7 @@ function checkGuess () {
     }
 }
 
+// SHADE KEYBOARD FUNCTION
 
 function shadeKeyBoard(letter, color) {
     for (const elem of document.getElementsByClassName("keyboard-button")) {
@@ -165,6 +226,42 @@ function shadeKeyBoard(letter, color) {
     }
 }
 
+// RESET GAME FUNCTION
+
+function resetGame() {
+    guessesRemaining = NUMBER_OF_GUESSES;
+    currentGuess = [];
+    nextLetter = 0;
+
+    rightGuessString = activeWords[
+        Math.floor(Math.random() * activeWords.length)
+    ];
+
+    document.getElementById("game-board").innerHTML = "";
+
+    for (const button of document.getElementsByClassName("keyboard-button")) {
+        button.style.backgroundColor = "";
+    }
+
+    toastr.clear();
+
+    initBoard();
+}
+
+document.getElementById("category").addEventListener("change", (e) => {
+    let selectedCategory = e.target.value;
+
+    activeWords = categories[selectedCategory].map(word => word.toLowerCase().trim());
+
+    console.log("Category changed to:", selectedCategory);
+    console.log("New word list:", activeWords);
+
+    resetGame();
+
+    e.target.blur();
+});
+
+
 document.getElementById("keyboard-cont").addEventListener("click", (e) => {
     const target = e.target
 
@@ -179,24 +276,3 @@ document.getElementById("keyboard-cont").addEventListener("click", (e) => {
 
     document.dispatchEvent(new KeyboardEvent("keyup", {'key': key}))
 })
-
-
-const animateCSS = (element, animation, prefix = 'animate__') =>
-  // We create a Promise and return it
-  new Promise((resolve, reject) => {
-    const animationName = `${prefix}${animation}`;
-    // const node = document.querySelector(element);
-    const node = element
-    node.style.setProperty('--animate-duration', '0.3s');
-
-    node.classList.add(`${prefix}animated`, animationName);
-
-    // When the animation ends, we clean the classes and resolve the Promise
-    function handleAnimationEnd(event) {
-      event.stopPropagation();
-      node.classList.remove(`${prefix}animated`, animationName);
-      resolve('Animation ended');
-    }
-
-    node.addEventListener('animationend', handleAnimationEnd, {once: true});
-});
